@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --pink:    #ff4d8d;
+      --blue:    #4d79ff;
+      --green:   #00c896;
+      --yellow:  #ffd84d;
+      --correct: #00c896;
+      --wrong:   #ff4d6d;
+      --bg:      #0d0d1a;
+      --card:    #13131f;
+      --border:  rgba(255,255,255,0.08);
+      --text:    #f0f0ff;
+      --muted:   rgba(240,240,255,0.45);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Background blobs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: var(--pink);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: var(--blue);
+      bottom: -100px; right: -100px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 640px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .header h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--pink), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+      animation: slideUp 0.4s cubic-bezier(0.16,1,0.3,1) both;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Progress bar */
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .progress-label { color: var(--muted); font-size: 0.85rem; font-weight: 500; }
+    .score-badge {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--blue);
+    }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--pink), var(--blue));
+      border-radius: 99px;
+      transition: width 0.5s cubic-bezier(0.16,1,0.3,1);
+    }
+
+    /* Question */
+    .question {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.1rem, 3vw, 1.4rem);
+      font-weight: 700;
+      line-height: 1.4;
+      text-align: center;
+      margin-bottom: 28px;
+      color: var(--text);
+    }
+
+    /* Answer buttons */
+    .answers {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .btn-answer {
+      width: 100%;
+      padding: 16px 20px;
+      border: none;
+      border-radius: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-answer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0);
+      transition: background 0.15s;
+    }
+    .btn-answer:hover:not(:disabled)::after { background: rgba(255,255,255,0.08); }
+    .btn-answer:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .btn-answer:active:not(:disabled) { transform: translateY(0); }
+    .btn-answer:disabled { cursor: default; }
+
+    .btn-answer.a0 { background: linear-gradient(135deg, #ff4d8d, #ff6b6b); }
+    .btn-answer.a1 { background: linear-gradient(135deg, #4d79ff, #6b8fff); }
+    .btn-answer.a2 { background: linear-gradient(135deg, #00c896, #00e0aa); }
+    .btn-answer.a3 { background: linear-gradient(135deg, #ffd84d, #ffe580); color: #1a1a2e; }
+
+    .btn-answer.correct { background: linear-gradient(135deg, #00c896, #00e0aa) !important; color: #fff !important; }
+    .btn-answer.wrong   { background: linear-gradient(135deg, #ff4d6d, #ff7a7a) !important; color: #fff !important; }
+    .btn-answer.dimmed  { background: rgba(255,255,255,0.06) !important; color: rgba(255,255,255,0.3) !important; }
+
+    .icon { font-size: 1.1rem; flex-shrink: 0; }
+
+    /* Feedback */
+    .feedback {
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: fadeIn 0.3s ease both;
+      margin-bottom: 16px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .feedback.correct-fb { background: rgba(0,200,150,0.15); color: var(--correct); border: 1px solid rgba(0,200,150,0.3); }
+    .feedback.wrong-fb   { background: rgba(255,77,109,0.15); color: var(--wrong);   border: 1px solid rgba(255,77,109,0.3); }
+
+    /* Next button */
+    .btn-next {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--blue), #a04dff);
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      animation: fadeIn 0.3s ease both;
+    }
+    .btn-next:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(77,121,255,0.4); }
+    .btn-next:active { transform: translateY(0); }
+
+    /* Results screen */
+    .results {
+      text-align: center;
+    }
+    .trophy { font-size: 5rem; display: block; margin-bottom: 16px; animation: bounce 0.6s cubic-bezier(0.16,1,0.3,1) both; }
+    @keyframes bounce { from { transform: scale(0); opacity: 0; } 70% { transform: scale(1.15); } to { transform: scale(1); opacity: 1; } }
+
+    .big-score {
+      font-family: 'Syne', sans-serif;
+      font-size: 5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--pink), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .result-label {
+      color: var(--muted);
+      font-size: 1rem;
+      margin-bottom: 32px;
+    }
+    .result-message {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 32px;
+    }
+
+    .btn-restart {
+      padding: 16px 40px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--pink), #a04dff);
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-restart:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(255,77,141,0.4); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>Quiz Game</h1>
+    <p>Test your knowledge — 8 questions await</p>
+  </div>
+  <div class="card" id="quiz-card">
+    <!-- Rendered by JS -->
+  </div>
+</div>
+
+<script>
+const questions = [
+  { q: "What is the capital of France?",                   opts: ["London","Berlin","Paris","Madrid"],              ans: 2 },
+  { q: "Which planet is known as the Red Planet?",         opts: ["Venus","Mars","Jupiter","Saturn"],               ans: 1 },
+  { q: "What is the largest ocean on Earth?",              opts: ["Atlantic Ocean","Indian Ocean","Arctic Ocean","Pacific Ocean"], ans: 3 },
+  { q: "Who painted the Mona Lisa?",                       opts: ["Vincent van Gogh","Pablo Picasso","Leonardo da Vinci","Michelangelo"], ans: 2 },
+  { q: "What is the chemical symbol for gold?",            opts: ["Go","Gd","Au","Ag"],                             ans: 2 },
+  { q: "How many continents are there on Earth?",          opts: ["5","6","7","8"],                                 ans: 2 },
+  { q: "What year did the Titanic sink?",                  opts: ["1905","1912","1920","1898"],                     ans: 1 },
+  { q: "Which animal is known as the King of the Jungle?", opts: ["Tiger","Elephant","Lion","Gorilla"],             ans: 2 },
+];
+
+let current = 0, score = 0, answered = false;
+const card = document.getElementById('quiz-card');
+
+function render() {
+  if (current >= questions.length) { renderResults(); return; }
+  const q = questions[current];
+  const pct = ((current + 1) / questions.length * 100).toFixed(1);
+
+  card.innerHTML = `
+    <div class="progress-row">
+      <span class="progress-label">Question ${current + 1} / ${questions.length}</span>
+      <span class="score-badge">Score: ${score}</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="fill" style="width:${pct}%"></div></div>
+    <div class="question">${q.q}</div>
+    <div class="answers" id="answers">
+      ${q.opts.map((opt, i) => `
+        <button class="btn-answer a${i}" onclick="pick(${i})">
+          ${opt}
+        </button>`).join('')}
+    </div>
+    <div id="feedback-area"></div>
+  `;
+  answered = false;
+}
+
+function pick(chosen) {
+  if (answered) return;
+  answered = true;
+  const q = questions[current];
+  const correct = q.ans;
+  if (chosen === correct) score++;
+
+  const btns = document.querySelectorAll('.btn-answer');
+  btns.forEach((btn, i) => {
+    btn.disabled = true;
+    btn.classList.remove('a0','a1','a2','a3');
+    if (i === correct) {
+      btn.classList.add('correct');
+      btn.innerHTML = `<span class="icon">✓</span> ${q.opts[i]}`;
+    } else if (i === chosen) {
+      btn.classList.add('wrong');
+      btn.innerHTML = `<span class="icon">✗</span> ${q.opts[i]}`;
+    } else {
+      btn.classList.add('dimmed');
+    }
+  });
+
+  const fa = document.getElementById('feedback-area');
+  const isRight = chosen === correct;
+  fa.innerHTML = `
+    <div class="feedback ${isRight ? 'correct-fb' : 'wrong-fb'}">
+      <span class="icon">${isRight ? '🎉' : '😕'}</span>
+      ${isRight ? 'Correct! Well done!' : `Incorrect! The answer was: <strong>${q.opts[correct]}</strong>`}
+    </div>
+    <button class="btn-next" onclick="next()">
+      ${current < questions.length - 1 ? 'Next Question →' : 'See Results →'}
+    </button>
+  `;
+}
+
+function next() {
+  current++;
+  card.style.animation = 'none';
+  requestAnimationFrame(() => {
+    card.style.animation = 'slideUp 0.4s cubic-bezier(0.16,1,0.3,1) both';
+    render();
+  });
+}
+
+function renderResults() {
+  const total = questions.length;
+  const pct = Math.round(score / total * 100);
+  const msg = score === total ? '🌟 Perfect score! Genius!' :
+              score >= total * 0.75 ? '🔥 Great job! Almost perfect!' :
+              score >= total * 0.5  ? '👍 Good effort! Keep learning!' :
+                                      '💪 Keep practicing, you got this!';
+  card.innerHTML = `
+    <div class="results">
+      <span class="trophy">🏆</span>
+      <div class="big-score">${score}/${total}</div>
+      <div class="result-label">${pct}% correct</div>
+      <div class="result-message">${msg}</div>
+      <button class="btn-restart" onclick="restart()">↺ Play Again</button>
+    </div>
+  `;
+}
+
+function restart() {
+  current = 0; score = 0; answered = false;
+  card.style.animation = 'none';
+  requestAnimationFrame(() => {
+    card.style.animation = 'slideUp 0.4s cubic-bezier(0.16,1,0.3,1) both';
+    render();
+  });
+}
+
+render();
+</script>
+</body>
+</html>
